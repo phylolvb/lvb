@@ -46,65 +46,10 @@
 # Run make -f Makefile.macos clean before switching build toolchains.
 # Override CXX on the command line to use another GCC installation.
 
-BREW_GCC_PREFIX := $(shell brew --prefix gcc 2>/dev/null)
 ifeq ($(origin CXX),default)
+BREW_GCC_PREFIX := $(shell brew --prefix gcc 2>/dev/null)
 CXX := $(firstword $(wildcard $(BREW_GCC_PREFIX)/bin/g++-[0-9]*))
 endif
-
-LVB_SRC_DIR = src
-TEST_DIR = test/src/COMMON
-LVB_LIB = libLVB.a
-LVB_PROG = lvb
-
-CXXFLAGS ?= -O3
-LVB_CXXFLAGS = -std=c++11 -fopenmp
-LDLIBS += -lm
-
-LVB_LIB_OBJS = $(LVB_SRC_DIR)/Admin.o \
-    $(LVB_SRC_DIR)/Cleanup.o \
-    $(LVB_SRC_DIR)/Clock.o \
-    $(LVB_SRC_DIR)/DataOperations.o \
-    $(LVB_SRC_DIR)/Error.o \
-    $(LVB_SRC_DIR)/FileOperations.o \
-    $(LVB_SRC_DIR)/LogFile.o \
-    $(LVB_SRC_DIR)/MemoryOperations.o \
-    $(LVB_SRC_DIR)/MyMaths.o \
-    $(LVB_SRC_DIR)/RandomNumberGenerator.o \
-    $(LVB_SRC_DIR)/TreeEvaluation.o \
-    $(LVB_SRC_DIR)/SearchParameters.o \
-    $(LVB_SRC_DIR)/Solve.o \
-    $(LVB_SRC_DIR)/Sops.o \
-    $(LVB_SRC_DIR)/StartingTemperature.o \
-    $(LVB_SRC_DIR)/Treestack.o \
-    $(LVB_SRC_DIR)/TreeOperations.o \
-    $(LVB_SRC_DIR)/Wrapper.o
-
-# C++ files
-
-LVB_CPP_OBJS = 	$(LVB_SRC_DIR)/CommandLineParser.o \
-    $(LVB_SRC_DIR)/Hash.o \
-    $(LVB_SRC_DIR)/MSAInput.o \
-    $(LVB_SRC_DIR)/Print.o \
-    $(LVB_SRC_DIR)/Verbose.o
-
-LVB_MAIN_OBJ = $(LVB_SRC_DIR)/Main.o
-LVB_OBJS = $(LVB_MAIN_OBJ) $(LVB_LIB_OBJS) $(LVB_CPP_OBJS)
-
-.PHONY: all test tests clean
-all: $(LVB_PROG)
-
-$(LVB_PROG): $(LVB_MAIN_OBJ) $(LVB_LIB)
-	$(CXX) $(CXXFLAGS) $(LVB_CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
-
-$(LVB_LIB): $(LVB_LIB_OBJS) $(LVB_CPP_OBJS)
-	$(AR) rcs $@ $^
-
-# The project compiles its .c sources as C++.
-$(LVB_SRC_DIR)/%.o: $(LVB_SRC_DIR)/%.c Makefile.macos
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
-
-$(LVB_SRC_DIR)/%.o: $(LVB_SRC_DIR)/%.cpp Makefile.macos
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
 
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(CXX)),)
@@ -112,16 +57,45 @@ $(error Homebrew GCC was not found. Run brew install gcc or set CXX to a version
 endif
 endif
 
-test: $(LVB_PROG)
-	cd $(TEST_DIR) && env LVB_EXECUTABLE="$(abspath $(LVB_PROG))" \
-	    LVB_LIBRARY="$(abspath $(LVB_LIB))" LVB_OTHERLIBS="$(LDFLAGS) $(LDLIBS)" \
+CXXFLAGS ?= -O3
+LVB_CXXFLAGS = $(CXXFLAGS) -std=c++11 -fopenmp
+LDLIBS += -lm
+
+TEST_DIR = test/src/COMMON
+LIB_OBJECTS = $(addprefix src/, \
+    Admin.o Cleanup.o Clock.o CommandLineParser.o DataOperations.o Error.o \
+    FileOperations.o Hash.o LogFile.o MemoryOperations.o MSAInput.o MyMaths.o \
+    Print.o RandomNumberGenerator.o SearchParameters.o Solve.o Sops.o \
+    StartingTemperature.o Treestack.o TreeEvaluation.o TreeOperations.o \
+    Verbose.o Wrapper.o)
+OBJECTS = src/Main.o $(LIB_OBJECTS)
+
+.PHONY: all test tests clean
+all: lvb
+
+lvb: src/Main.o libLVB.a
+	$(CXX) $(LVB_CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+libLVB.a: $(LIB_OBJECTS)
+	$(AR) rcs $@ $^
+
+# The project compiles its .c sources as C++.
+src/%.o: src/%.c Makefile.macos
+	$(CXX) $(CPPFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
+
+src/%.o: src/%.cpp Makefile.macos
+	$(CXX) $(CPPFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
+
+test: lvb
+	cd $(TEST_DIR) && env LVB_EXECUTABLE="$(abspath lvb)" \
+	    LVB_LIBRARY="$(abspath libLVB.a)" LVB_OTHERLIBS="$(LDFLAGS) $(LDLIBS)" \
 	    LVB_HEADER_PATH=".." GPLUSPLUS="$(CXX)" LINKERCPLUSPLUS="$(CXX)" \
-	    CFLAGS="$(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS)" ./go
+	    CFLAGS="$(CPPFLAGS) $(LVB_CXXFLAGS)" ./go
 
 tests: test
 
 clean:
-	$(RM) $(LVB_PROG) $(LVB_LIB) $(LVB_OBJS) $(LVB_OBJS:.o=.d)
+	$(RM) lvb libLVB.a $(OBJECTS) $(OBJECTS:.o=.d)
 	$(RM) $(TEST_DIR)/test_*/*.o $(TEST_DIR)/test_*/testprog.exe
 
--include $(LVB_OBJS:.o=.d)
+-include $(OBJECTS:.o=.d)
