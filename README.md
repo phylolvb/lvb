@@ -23,16 +23,29 @@ git clone https://github.com/phylolvb/lvb
 cd lvb/
 ~~~~
 
-Complie LVB:
+#### Linux
 
-~~~~
+Build LVB and run the tests.
+
+~~~~sh
 make
-~~~~
-
-Run tests:
-
-~~~~
 make test
+~~~~
+
+#### macOS
+
+LVB requires GCC to compile. This can be installed via Homebrew
+
+~~~~sh
+brew install gcc
+~~~~
+
+Build LVB and run the tests.
+
+~~~~sh
+brew install gcc
+make -f Makefile.macos
+make -f Makefile.macos test
 ~~~~
 
 If you use LVB, please cite the following paper:

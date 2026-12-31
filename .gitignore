@@ -1,8 +1,13 @@
 ### Compiled Object Files ###
 *.o
+/src/*.d
 
 ### Compiled Static Libraries ###
 *.a
+
+### Build and Test Executables ###
+/lvb
+/test/src/COMMON/test_*/testprog.exe
 
 .vscode/
 profiles/

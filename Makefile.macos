@@ -1,0 +1,127 @@
+# LVB
+#
+# (c) Copyright 2003-2012 by Daniel Barker.
+# (c) Copyright 2013, 2014 by Daniel Barker and Maximilian Strobl.
+# (c) Copyright 2014 by Daniel Barker, Miguel Pinheiro and Maximilian Strobl.
+# (c) Copyright 2015 by Daniel Barker, Miguel Pinheiro, Maximilian Strobl
+# and Chris Wood.
+# (c) Copyright 2019 by Daniel Barker, Miguel Pinheiro, Joseph Guscott,
+# Fernando Guntoro, Maximilian Strobl and Chris Wood.
+# (c) Copyright 2022 by Joseph Guscott, Daniel Barker, Miguel Pinheiro,
+# Chang Sik Kim, Fernando Guntoro, Maximilian Strobl, Chris Wood
+# and Martyn Winn.
+# (c) Copyright 2023 by Joseph Guscott and Daniel Barker.
+# (c) Copyright 2022 by Joseph Guscott and Daniel Barker.
+# (c) Copyright 2023 by Joseph Guscott and Daniel Barker.
+#
+# All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice,
+# this list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+# this list of conditions and the following disclaimer in the documentation
+# and/or other materials provided with the distribution.
+#
+# 3. Neither the name of the copyright holder nor the names of its contributors
+# may be used to endorse or promote products derived from this software without
+# specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+# POSSIBILITY OF SUCH DAMAGE.
+
+# Build on macOS with Homebrew GCC (brew install gcc) for OpenMP support.
+# Run make -f Makefile.macos clean before switching build toolchains.
+# Override CXX on the command line to use another GCC installation.
+
+BREW_GCC_PREFIX := $(shell brew --prefix gcc 2>/dev/null)
+ifeq ($(origin CXX),default)
+CXX := $(firstword $(wildcard $(BREW_GCC_PREFIX)/bin/g++-[0-9]*))
+endif
+
+LVB_SRC_DIR = src
+TEST_DIR = test/src/COMMON
+LVB_LIB = libLVB.a
+LVB_PROG = lvb
+
+CXXFLAGS ?= -O3
+LVB_CXXFLAGS = -std=c++11 -fopenmp
+LDLIBS += -lm
+
+LVB_LIB_OBJS = $(LVB_SRC_DIR)/Admin.o \
+    $(LVB_SRC_DIR)/Cleanup.o \
+    $(LVB_SRC_DIR)/Clock.o \
+    $(LVB_SRC_DIR)/DataOperations.o \
+    $(LVB_SRC_DIR)/Error.o \
+    $(LVB_SRC_DIR)/FileOperations.o \
+    $(LVB_SRC_DIR)/LogFile.o \
+    $(LVB_SRC_DIR)/MemoryOperations.o \
+    $(LVB_SRC_DIR)/MyMaths.o \
+    $(LVB_SRC_DIR)/RandomNumberGenerator.o \
+    $(LVB_SRC_DIR)/TreeEvaluation.o \
+    $(LVB_SRC_DIR)/SearchParameters.o \
+    $(LVB_SRC_DIR)/Solve.o \
+    $(LVB_SRC_DIR)/Sops.o \
+    $(LVB_SRC_DIR)/StartingTemperature.o \
+    $(LVB_SRC_DIR)/Treestack.o \
+    $(LVB_SRC_DIR)/TreeOperations.o \
+    $(LVB_SRC_DIR)/Wrapper.o
+
+# C++ files
+
+LVB_CPP_OBJS = 	$(LVB_SRC_DIR)/CommandLineParser.o \
+    $(LVB_SRC_DIR)/Hash.o \
+    $(LVB_SRC_DIR)/MSAInput.o \
+    $(LVB_SRC_DIR)/Print.o \
+    $(LVB_SRC_DIR)/Verbose.o
+
+LVB_MAIN_OBJ = $(LVB_SRC_DIR)/Main.o
+LVB_OBJS = $(LVB_MAIN_OBJ) $(LVB_LIB_OBJS) $(LVB_CPP_OBJS)
+
+.PHONY: all test tests clean
+all: $(LVB_PROG)
+
+$(LVB_PROG): $(LVB_MAIN_OBJ) $(LVB_LIB)
+	$(CXX) $(CXXFLAGS) $(LVB_CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(LVB_LIB): $(LVB_LIB_OBJS) $(LVB_CPP_OBJS)
+	$(AR) rcs $@ $^
+
+# The project compiles its .c sources as C++.
+$(LVB_SRC_DIR)/%.o: $(LVB_SRC_DIR)/%.c Makefile.macos
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
+
+$(LVB_SRC_DIR)/%.o: $(LVB_SRC_DIR)/%.cpp Makefile.macos
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
+
+ifneq ($(MAKECMDGOALS),clean)
+ifeq ($(strip $(CXX)),)
+$(error Homebrew GCC was not found. Run brew install gcc or set CXX to a versioned GNU g++)
+endif
+endif
+
+test: $(LVB_PROG)
+	cd $(TEST_DIR) && env LVB_EXECUTABLE="$(abspath $(LVB_PROG))" \
+	    LVB_LIBRARY="$(abspath $(LVB_LIB))" LVB_OTHERLIBS="$(LDFLAGS) $(LDLIBS)" \
+	    LVB_HEADER_PATH=".." GPLUSPLUS="$(CXX)" LINKERCPLUSPLUS="$(CXX)" \
+	    CFLAGS="$(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS)" ./go
+
+tests: test
+
+clean:
+	$(RM) $(LVB_PROG) $(LVB_LIB) $(LVB_OBJS) $(LVB_OBJS:.o=.d)
+	$(RM) $(TEST_DIR)/test_*/*.o $(TEST_DIR)/test_*/testprog.exe
+
+-include $(LVB_OBJS:.o=.d)
