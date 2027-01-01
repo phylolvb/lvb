@@ -7,3 +7,9 @@
 .vscode/
 profiles/
 libs/
+
+### LVB Generated Files ###
+/lvb
+/test/src/COMMON/test_lib*/testprog.exe
+outtree
+logfile.tsv
