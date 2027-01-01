@@ -14,16 +14,34 @@ Current Developers:\
 [![](https://img.shields.io/badge/Release%20Date-04%2F2023-blue)](https://github.com/phylolvb/lvb/releases/tag/3.5)\
 [![](https://img.shields.io/badge/DOI%3A-https%3A%2F%2Fdoi.org%2F10.1093%2Fbioinformatics%2Fbtg402-blue)](https://doi.org/10.1093/bioinformatics/btg402)
 
-***Gettting Started***
+## Getting started
 
-To checkout the current source code and compile:
+LVB builds and runs on x86-64 Linux and Intel macOS.
+
+### Linux prerequisites
+
+Install GNU Make, `g++` with OpenMP support, binutils, and Perl. The Makefile uses `g++` by default on Linux.
+
+### Intel macOS prerequisite
+
+On Intel Macs, install GCC via Homebrew:
+
+~~~~
+brew install gcc
+~~~~
+
+Native Apple Silicon builds are currently blocked by x86-specific assembly in the source.
+
+### Build and test
+
+Clone the repository:
 
 ~~~~
 git clone https://github.com/phylolvb/lvb
 cd lvb/
 ~~~~
 
-Complie LVB:
+Compile LVB:
 
 ~~~~
 make
