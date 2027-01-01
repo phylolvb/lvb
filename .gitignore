@@ -1,5 +1,6 @@
 ### Compiled Object Files ###
 *.o
+/src/*.d
 
 ### Compiled Static Libraries ###
 *.a

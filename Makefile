@@ -47,12 +47,8 @@
 # Requires GNU make
 # Requires Perl for the test suite and pod2html for documentation targets.
 #
-# It is always safer to make from scratch after changing the source code
-# or Makefile, e.g.
-#
-# make clean
-#
-# first.
+# Source and header edits trigger incremental rebuilds.
+# Run make clean before switching compilers or build flags.
 #
 # On Intel macOS, install GCC with Homebrew first: brew install gcc
 # On Linux, the default compiler is g++.
@@ -90,10 +86,10 @@ LIB_EXT = a
 
 # The legacy .c sources also use C++ headers and types.
 %.$(OBJ) : %.c Makefile
-	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -x c++ -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -MMD -MP -x c++ -c $< -o $@
 
 %.$(OBJ) : %.cpp Makefile
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LVB_CXXFLAGS) -MMD -MP -c $< -o $@
 
 # LVB library
 LVB_LIB = libLVB.$(LIB_EXT)
@@ -135,6 +131,7 @@ LVB_READ_FILE_OBJS = 	$(LVB_SRC_DIR)/CommandLineParser.$(OBJ) \
 # Object files that are used directly and will not go into the library
 
 LVB_PROG_OBJS = $(LVB_SRC_DIR)/Main.$(OBJ)
+LVB_DEPS = $(LVB_LIB_OBJS:.$(OBJ)=.d) $(LVB_READ_FILE_OBJS:.$(OBJ)=.d) $(LVB_PROG_OBJS:.$(OBJ)=.d)
 
 # Documentation files
 
@@ -193,4 +190,7 @@ clean :
 	$(LVB_LIB_OBJS) \
 	$(LVB_READ_FILE_OBJS) \
 	$(LVB_PROG_OBJS) \
+	$(LVB_DEPS) \
 	$(DOCS)
+
+-include $(LVB_DEPS)
